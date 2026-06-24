@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Таксопарк - Информационная система</title>
+  <link rel="stylesheet" href="main.css">
+</head>
+<body>
+
+  <!-- Страница входа -->
+  <div id="loginPage" class="page">
+    <div class="login-container">
+      <h1>Таксопарк</h1>
+      <p>Вход в систему</p>
+      <form id="loginForm">
+        <input type="text" id="username" placeholder="Логин" required>
+        <input type="password" id="password" placeholder="Пароль" required>
+        <button type="submit">Войти</button>
+        <div id="loginError" class="error"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Основное приложение -->
+  <div id="app" class="page hidden">
+    <!-- Боковая панель -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>Таксопарк</h2>
+        <button id="themeToggle" class="theme-btn" title="Переключить тему">🌓</button>
+      </div>
+      <nav class="sidebar-nav">
+        <ul>
+          <li><a href="#" data-section="home">Главная</a></li>
+          <li><a href="#" data-section="profile">Профиль</a></li>
+          <li><a href="#" data-section="create-order">Создать заказ</a></li>
+          <li><a href="#" data-section="my-orders">Мои заказы</a></li>
+          <!-- Админские пункты – скрыты по умолчанию -->
+          <li class="admin-only hidden"><a href="#" data-section="all-orders">Все заказы</a></li>
+          <li class="admin-only hidden"><a href="#" data-section="drivers">Водители</a></li>
+          <li class="admin-only hidden"><a href="#" data-section="users">Пользователи</a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer">
+        <button id="logoutBtn">Выйти</button>
+      </div>
+    </aside>
+
+    <!-- Контентная область -->
+    <main class="content">
+      <!-- ===== Главная ===== -->
+      <section id="section-home" class="section active">
+        <h2>Добро пожаловать!</h2>
+        <div id="statsContainer" class="stats-grid"></div>
+        <div id="recentOrdersContainer" style="margin-top: 30px;">
+          <h3>Последние заказы</h3>
+          <div id="recentOrdersList"></div>
+        </div>
+      </section>
+
+      <!-- ===== Профиль ===== -->
+      <section id="section-profile" class="section">
+        <h2>Мой профиль</h2>
+        <form id="profileForm">
+          <label>ФИО</label>
+          <input type="text" id="profileFio" required>
+          <label>Телефон</label>
+          <input type="text" id="profilePhone" required>
+          <label>Email</label>
+          <input type="email" id="profileEmail" required>
+          <button type="submit">Сохранить</button>
+          <div id="profileMessage" class="message"></div>
+        </form>
+      </section>
+
+      <!-- ===== Создать заказ ===== -->
+      <section id="section-create-order" class="section">
+        <h2>Создать заказ</h2>
+        <form id="orderForm">
+          <label>Класс такси</label>
+          <select id="carClass" required>
+            <option value="Эконом">Эконом</option>
+            <option value="Комфорт">Комфорт</option>
+            <option value="Бизнес">Бизнес</option>
+            <option value="Минивэн">Минивэн</option>
+          </select>
+          <label>Водитель (необязательно)</label>
+          <select id="driverSelect">
+            <option value="">Не выбран</option>
+          </select>
+          <label>Описание поездки</label>
+          <textarea id="orderDescription" rows="3" required placeholder="Куда едем?"></textarea>
+          <button type="submit">Заказать такси</button>
+          <div id="orderMessage" class="message"></div>
+        </form>
+      </section>
+
+      <!-- ===== Мои заказы ===== -->
+      <section id="section-my-orders" class="section">
+        <h2>Мои заказы</h2>
+        <div id="myOrdersList"></div>
+      </section>
+
+      <!-- ===== Все заказы (админ) ===== -->
+      <section id="section-all-orders" class="section admin-only hidden">
+        <h2>Все заказы (управление статусами и удаление)</h2>
+        <div id="allOrdersList"></div>
+      </section>
+
+      <!-- ===== Водители (админ) ===== -->
+      <section id="section-drivers" class="section admin-only hidden">
+        <h2>Управление водителями</h2>
+        <form id="driverForm">
+          <label>Логин</label>
+          <input type="text" id="driverUsername" required>
+          <label>Пароль</label>
+          <input type="text" id="driverPassword" required>
+          <label>ФИО</label>
+          <input type="text" id="driverFio" required>
+          <label>Телефон</label>
+          <input type="text" id="driverPhone" required>
+          <label>Класс автомобиля</label>
+          <select id="driverCarClass" required>
+            <option value="Эконом">Эконом</option>
+            <option value="Комфорт">Комфорт</option>
+            <option value="Бизнес">Бизнес</option>
+            <option value="Минивэн">Минивэн</option>
+          </select>
+          <button type="submit">Добавить водителя</button>
+          <div id="driverMessage" class="message"></div>
+        </form>
+        <div style="margin-top: 30px;">
+          <h3>Список водителей</h3>
+          <div id="driversList"></div>
+        </div>
+      </section>
+
+      <!-- ===== Пользователи (админ) ===== -->
+      <section id="section-users" class="section admin-only hidden">
+        <h2>Управление пользователями</h2>
+        <div id="usersList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // ---- Клиентская логика (с удалением заказов) ----
+    const loginPage = document.getElementById('loginPage');
+    const app = document.getElementById('app');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const themeToggle = document.getElementById('themeToggle');
+
+    const profileForm = document.getElementById('profileForm');
+    const profileFio = document.getElementById('profileFio');
+    const profilePhone = document.getElementById('profilePhone');
+    const profileEmail = document.getElementById('profileEmail');
+    const profileMessage = document.getElementById('profileMessage');
+
+    const orderForm = document.getElementById('orderForm');
+    const carClass = document.getElementById('carClass');
+    const driverSelect = document.getElementById('driverSelect');
+    const orderDescription = document.getElementById('orderDescription');
+    const orderMessage = document.getElementById('orderMessage');
+
+    const driverForm = document.getElementById('driverForm');
+    const driverUsername = document.getElementById('driverUsername');
+    const driverPassword = document.getElementById('driverPassword');
+    const driverFio = document.getElementById('driverFio');
+    const driverPhone = document.getElementById('driverPhone');
+    const driverCarClass = document.getElementById('driverCarClass');
+    const driverMessage = document.getElementById('driverMessage');
+
+    let currentUser = null;
+    let allDrivers = [];
+
+    // ---- Проверка сессии ----
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/session');
+        if (res.ok) {
+          const user = await res.json();
+          currentUser = user;
+          showApp(user);
+        } else {
+          showLogin();
+        }
+      } catch {
+        showLogin();
+      }
+    }
+
+    function showLogin() {
+      loginPage.classList.remove('hidden');
+      app.classList.add('hidden');
+      loginError.textContent = '';
+    }
+
+    function showApp(user) {
+      loginPage.classList.add('hidden');
+      app.classList.remove('hidden');
+      currentUser = user;
+
+      // ----- СКРЫТИЕ/ПОКАЗ АДМИНСКИХ ВКЛАДОК -----
+      const adminElements = document.querySelectorAll('.admin-only');
+      if (user.role === 'admin') {
+        adminElements.forEach(el => el.classList.remove('hidden'));
+      } else {
+        adminElements.forEach(el => el.classList.add('hidden'));
+      }
+
+      // Заполняем профиль
+      profileFio.value = user.fio || '';
+      profilePhone.value = user.phone || '';
+      profileEmail.value = user.email || '';
+
+      // Загружаем водителей для формы создания заказа
+      loadDriversForSelect();
+
+      // Загружаем статистику и последние заказы
+      loadStatsAndRecent();
+
+      // Если админ, загружаем списки
+      if (user.role === 'admin') {
+        loadAllOrders();
+        loadUsers();
+        loadDriversList();
+      }
+
+      navigateTo('home');
+    }
+
+    // ---- Навигация ----
+    function navigateTo(sectionId) {
+      document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+      const target = document.getElementById(`section-${sectionId}`);
+      if (target) target.classList.add('active');
+      if (sectionId === 'my-orders') loadMyOrders();
+      if (sectionId === 'all-orders' && currentUser.role === 'admin') loadAllOrders();
+      if (sectionId === 'drivers' && currentUser.role === 'admin') loadDriversList();
+      if (sectionId === 'users' && currentUser.role === 'admin') loadUsers();
+      if (sectionId === 'home') loadStatsAndRecent();
+    }
+
+    document.querySelectorAll('.sidebar-nav a[data-section]').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigateTo(link.dataset.section);
+      });
+    });
+
+    // ---- Авторизация ----
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          currentUser = data;
+          showApp(data);
+        } else {
+          loginError.textContent = data.error || 'Ошибка входа';
+        }
+      } catch {
+        loginError.textContent = 'Ошибка соединения с сервером';
+      }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      currentUser = null;
+      showLogin();
+    });
+
+    // ---- Профиль ----
+    profileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fio = profileFio.value.trim();
+      const phone = profilePhone.value.trim();
+      const email = profileEmail.value.trim();
+      try {
+        const res = await fetch('/api/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fio, phone, email })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          profileMessage.textContent = 'Профиль обновлён';
+          profileMessage.style.color = 'green';
+          if (currentUser) {
+            currentUser.fio = fio;
+            currentUser.phone = phone;
+            currentUser.email = email;
+          }
+        } else {
+          profileMessage.textContent = data.error || 'Ошибка обновления';
+          profileMessage.style.color = 'red';
+        }
+      } catch {
+        profileMessage.textContent = 'Ошибка соединения';
+        profileMessage.style.color = 'red';
+      }
+    });
+
+    // ---- Загрузка водителей для выбора ----
+    async function loadDriversForSelect() {
+      try {
+        const res = await fetch('/api/drivers');
+        if (res.ok) {
+          allDrivers = await res.json();
+          driverSelect.innerHTML = '<option value="">Не выбран</option>';
+          allDrivers.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.id;
+            opt.textContent = d.fio || d.username;
+            driverSelect.appendChild(opt);
+          });
+        }
+      } catch (e) {
+        console.error('Ошибка загрузки водителей', e);
+      }
+    }
+
+    // ---- Создание заказа ----
+    orderForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const driverId = driverSelect.value ? parseInt(driverSelect.value) : null;
+      const carClassVal = carClass.value;
+      const description = orderDescription.value.trim();
+      if (!description) {
+        orderMessage.textContent = 'Введите описание поездки';
+        orderMessage.style.color = 'red';
+        return;
+      }
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ driver_id: driverId, car_class: carClassVal, description })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          orderMessage.textContent = `Заказ №${data.orderId} создан!`;
+          orderMessage.style.color = 'green';
+          orderDescription.value = '';
+          if (document.getElementById('section-my-orders').classList.contains('active')) {
+            loadMyOrders();
+          }
+        } else {
+          orderMessage.textContent = data.error || 'Ошибка создания заказа';
+          orderMessage.style.color = 'red';
+        }
+      } catch {
+        orderMessage.textContent = 'Ошибка соединения';
+        orderMessage.style.color = 'red';
+      }
+    });
+
+    // ---- Мои заказы ----
+    async function loadMyOrders() {
+      const container = document.getElementById('myOrdersList');
+      try {
+        const res = await fetch('/api/orders/my');
+        if (!res.ok) throw new Error('Ошибка загрузки');
+        const orders = await res.json();
+        if (orders.length === 0) {
+          container.innerHTML = '<p>У вас пока нет заказов</p>';
+          return;
+        }
+        let html = '<table><thead><tr><th>ID</th><th>Класс</th><th>Описание</th><th>Водитель</th><th>Статус</th><th>Дата</th></tr></thead><tbody>';
+        orders.forEach(o => {
+          const driverName = o.driver_fio || 'не назначен';
+          html += `
+            <tr>
+              <td>${o.id}</td>
+              <td>${o.car_class}</td>
+              <td>${o.description || '-'}</td>
+              <td>${driverName}</td>
+              <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+              <td>${new Date(o.created_at).toLocaleString()}</td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+      } catch {
+        container.innerHTML = '<p class="error">Ошибка загрузки заказов</p>';
+      }
+    }
+
+    // ---- Все заказы (админ) с возможностью удаления ----
+    async function loadAllOrders() {
+      const container = document.getElementById('allOrdersList');
+      try {
+        const res = await fetch('/api/orders');
+        if (!res.ok) throw new Error('Ошибка загрузки');
+        const orders = await res.json();
+        if (orders.length === 0) {
+          container.innerHTML = '<p>Заказов нет</p>';
+          return;
+        }
+        let html = `<table><thead><tr>
+          <th>ID</th><th>Клиент</th><th>Класс</th><th>Описание</th><th>Водитель</th>
+          <th>Статус</th><th>Действие</th><th>Удалить</th><th>Дата</th>
+        </tr></thead><tbody>`;
+        orders.forEach(o => {
+          const client = o.user_fio || o.user_id;
+          const driver = o.driver_fio || 'не назначен';
+          html += `
+            <tr>
+              <td>${o.id}</td>
+              <td>${client}</td>
+              <td>${o.car_class}</td>
+              <td>${o.description || '-'}</td>
+              <td>${driver}</td>
+              <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+              <td>
+                <select class="status-select" data-id="${o.id}">
+                  <option value="новый" ${o.status === 'новый' ? 'selected' : ''}>новый</option>
+                  <option value="в пути" ${o.status === 'в пути' ? 'selected' : ''}>в пути</option>
+                  <option value="приехал" ${o.status === 'приехал' ? 'selected' : ''}>приехал</option>
+                  <option value="завершён" ${o.status === 'завершён' ? 'selected' : ''}>завершён</option>
+                </select>
+                <button class="update-status-btn" data-id="${o.id}">Обновить</button>
+              </td>
+              <td>
+                <button class="delete-order-btn" data-id="${o.id}">🗑 Удалить</button>
+              </td>
+              <td>${new Date(o.created_at).toLocaleString()}</td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+
+        // Обработчики обновления статуса
+        container.querySelectorAll('.update-status-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const orderId = parseInt(btn.dataset.id);
+            const select = document.querySelector(`.status-select[data-id="${orderId}"]`);
+            const newStatus = select.value;
+            try {
+              const res = await fetch(`/api/orders/${orderId}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+              });
+              if (res.ok) {
+                loadAllOrders();
+                if (document.getElementById('section-home').classList.contains('active')) {
+                  loadStatsAndRecent();
+                }
+              } else {
+                const err = await res.json();
+                alert(err.error || 'Ошибка обновления статуса');
+              }
+            } catch {
+              alert('Ошибка соединения');
+            }
+          });
+        });
+
+        // Обработчики удаления заказа
+        container.querySelectorAll('.delete-order-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const orderId = parseInt(btn.dataset.id);
+            if (!confirm(`Удалить заказ №${orderId}?`)) return;
+            try {
+              const res = await fetch(`/api/orders/${orderId}`, {
+                method: 'DELETE'
+              });
+              if (res.ok) {
+                // Обновляем список и статистику
+                loadAllOrders();
+                if (document.getElementById('section-home').classList.contains('active')) {
+                  loadStatsAndRecent();
+                }
+                // также обновляем "Мои заказы", если активны
+                if (document.getElementById('section-my-orders').classList.contains('active')) {
+                  loadMyOrders();
+                }
+              } else {
+                const err = await res.json();
+                alert(err.error || 'Ошибка удаления заказа');
+              }
+            } catch {
+              alert('Ошибка соединения');
+            }
+          });
+        });
+      } catch {
+        container.innerHTML = '<p class="error">Ошибка загрузки заказов</p>';
+      }
+    }
+
+    // ---- Водители (админ) ----
+    driverForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = driverUsername.value.trim();
+      const password = driverPassword.value.trim();
+      const fio = driverFio.value.trim();
+      const phone = driverPhone.value.trim();
+      const car_class = driverCarClass.value;
+      if (!username || !password || !fio || !phone) {
+        driverMessage.textContent = 'Заполните все поля';
+        driverMessage.style.color = 'red';
+        return;
+      }
+      try {
+        const res = await fetch('/api/drivers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, fio, phone, car_class })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          driverMessage.textContent = 'Водитель добавлен!';
+          driverMessage.style.color = 'green';
+          driverUsername.value = '';
+          driverPassword.value = '';
+          driverFio.value = '';
+          driverPhone.value = '';
+          loadDriversList();
+          loadDriversForSelect();
+        } else {
+          driverMessage.textContent = data.error || 'Ошибка добавления';
+          driverMessage.style.color = 'red';
+        }
+      } catch {
+        driverMessage.textContent = 'Ошибка соединения';
+        driverMessage.style.color = 'red';
+      }
+    });
+
+    async function loadDriversList() {
+      const container = document.getElementById('driversList');
+      try {
+        const res = await fetch('/api/drivers');
+        if (!res.ok) throw new Error('Ошибка загрузки');
+        const drivers = await res.json();
+        if (drivers.length === 0) {
+          container.innerHTML = '<p>Водителей нет</p>';
+          return;
+        }
+        let html = '<table><thead><tr><th>ID</th><th>Логин</th><th>ФИО</th><th>Телефон</th><th>Класс авто</th><th>Действие</th></tr></thead><tbody>';
+        drivers.forEach(d => {
+          html += `
+            <tr>
+              <td>${d.id}</td>
+              <td>${d.username}</td>
+              <td>${d.fio || '-'}</td>
+              <td>${d.phone || '-'}</td>
+              <td>${d.car_class || '-'}</td>
+              <td>
+                <button class="delete-driver" data-id="${d.id}">Удалить</button>
+              </td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+
+        container.querySelectorAll('.delete-driver').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = parseInt(btn.dataset.id);
+            if (confirm('Удалить этого водителя?')) {
+              const res = await fetch(`/api/drivers/${id}`, { method: 'DELETE' });
+              if (res.ok) {
+                loadDriversList();
+                loadDriversForSelect();
+                if (document.getElementById('section-home').classList.contains('active')) {
+                  loadStatsAndRecent();
+                }
+              } else {
+                const err = await res.json();
+                alert(err.error || 'Ошибка удаления');
+              }
+            }
+          });
+        });
+      } catch {
+        container.innerHTML = '<p class="error">Ошибка загрузки списка водителей</p>';
+      }
+    }
+
+    // ---- Статистика и последние заказы ----
+    async function loadStatsAndRecent() {
+      const statsContainer = document.getElementById('statsContainer');
+      const recentContainer = document.getElementById('recentOrdersList');
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok) throw new Error('Ошибка загрузки статистики');
+        const stats = await res.json();
+
+        let statsHtml = '';
+        if (currentUser.role === 'admin') {
+          statsHtml = `
+            <div class="stat-card"><span class="stat-label">Всего заказов</span><span class="stat-value">${stats.total_orders || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">Новые</span><span class="stat-value">${stats.new_orders || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">В пути</span><span class="stat-value">${stats.in_progress || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">Приехали</span><span class="stat-value">${stats.arrived || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">Завершены</span><span class="stat-value">${stats.completed || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">Водителей</span><span class="stat-value">${stats.total_drivers || 0}</span></div>
+            <div class="stat-card"><span class="stat-label">Клиентов</span><span class="stat-value">${stats.total_users || 0}</span></div>
+          `;
+        } else {
+          try {
+            const resMy = await fetch('/api/orders/my');
+            if (resMy.ok) {
+              const myOrders = await resMy.json();
+              const total = myOrders.length;
+              const newCount = myOrders.filter(o => o.status === 'новый').length;
+              statsHtml = `
+                <div class="stat-card"><span class="stat-label">Мои заказы</span><span class="stat-value">${total}</span></div>
+                <div class="stat-card"><span class="stat-label">Новые</span><span class="stat-value">${newCount}</span></div>
+              `;
+            } else {
+              statsHtml = `<div class="stat-card"><span class="stat-label">Статистика недоступна</span></div>`;
+            }
+          } catch {
+            statsHtml = `<div class="stat-card"><span class="stat-label">Ошибка</span></div>`;
+          }
+        }
+        statsContainer.innerHTML = statsHtml;
+
+        let recentOrders = [];
+        if (currentUser.role === 'admin') {
+          const resAll = await fetch('/api/orders');
+          if (resAll.ok) {
+            const all = await resAll.json();
+            recentOrders = all.slice(0, 5);
+          }
+        } else {
+          const resMy = await fetch('/api/orders/my');
+          if (resMy.ok) {
+            const my = await resMy.json();
+            recentOrders = my.slice(0, 5);
+          }
+        }
+        if (recentOrders.length === 0) {
+          recentContainer.innerHTML = '<p>Нет заказов для отображения</p>';
+        } else {
+          let html = '<table><thead><tr><th>ID</th><th>Класс</th><th>Описание</th><th>Статус</th><th>Дата</th></tr></thead><tbody>';
+          recentOrders.forEach(o => {
+            html += `
+              <tr>
+                <td>${o.id}</td>
+                <td>${o.car_class}</td>
+                <td>${o.description || '-'}</td>
+                <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+                <td>${new Date(o.created_at).toLocaleString()}</td>
+              </tr>
+            `;
+          });
+          html += '</tbody></table>';
+          recentContainer.innerHTML = html;
+        }
+      } catch (e) {
+        statsContainer.innerHTML = '<p class="error">Ошибка загрузки статистики</p>';
+        recentContainer.innerHTML = '';
+      }
+    }
+
+    // ---- Пользователи (админ) ----
+    async function loadUsers() {
+      const container = document.getElementById('usersList');
+      try {
+        const res = await fetch('/api/users');
+        if (!res.ok) throw new Error('Ошибка загрузки');
+        const users = await res.json();
+        if (users.length === 0) {
+          container.innerHTML = '<p>Пользователей нет</p>';
+          return;
+        }
+        let html = '<table><thead><tr><th>ID</th><th>Логин</th><th>Роль</th><th>ФИО</th><th>Телефон</th><th>Email</th><th>Действие</th></tr></thead><tbody>';
+        users.forEach(u => {
+          html += `
+            <tr>
+              <td>${u.id}</td>
+              <td>${u.username}</td>
+              <td>${u.role}</td>
+              <td>${u.fio || '-'}</td>
+              <td>${u.phone || '-'}</td>
+              <td>${u.email || '-'}</td>
+              <td>
+                <button class="delete-user" data-id="${u.id}">Удалить</button>
+              </td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+
+        container.querySelectorAll('.delete-user').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = parseInt(btn.dataset.id);
+            if (confirm('Удалить пользователя?')) {
+              const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+              if (res.ok) {
+                loadUsers();
+                if (document.getElementById('section-home').classList.contains('active')) {
+                  loadStatsAndRecent();
+                }
+              } else {
+                const err = await res.json();
+                alert(err.error || 'Ошибка удаления');
+              }
+            }
+          });
+        });
+      } catch {
+        container.innerHTML = '<p class="error">Ошибка загрузки списка пользователей</p>';
+      }
+    }
+
+    // ---- Тема ----
+    let darkTheme = false;
+    themeToggle.addEventListener('click', () => {
+      darkTheme = !darkTheme;
+      document.body.classList.toggle('dark', darkTheme);
+      themeToggle.textContent = darkTheme ? '🌞' : '🌓';
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
